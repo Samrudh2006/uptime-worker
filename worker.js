@@ -15,6 +15,14 @@ const TARGETS = [
   { name: "brahma-api-secret-leak-guard", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/whatsapp/status", contains: ["verifyTokenConfigured"], absent: ["\"verifyToken\":"], timeout: 25000 },
 ];
 
+const SELF_TEST_TARGET = {
+  name: "self-test-dead-url",
+  group: "self-test",
+  url: "https://self-test-target.invalid/",
+  contains: [],
+  timeout: 10000,
+};
+
 const ATTEMPTS = 2;
 const RE_ALERT_EVERY = 12; // re-alert after ~1 hour of continuous failure at 5-minute checks
 const HISTORY_KEEP = 96;
@@ -68,7 +76,8 @@ function istStamp(d) {
 }
 
 async function runChecks(env, overrides) {
-  const targets = (overrides && overrides.targets) || TARGETS;
+  const targets = ((overrides && overrides.targets) || TARGETS).slice();
+  if (overrides && overrides.self_test) targets.push(SELF_TEST_TARGET);
   const results = await Promise.all(targets.map(checkOne));
 
   let prev = null;
@@ -210,7 +219,8 @@ export default {
       return new Response(JSON.stringify(h), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (url.pathname === "/run") {
-      const s = await runChecks(env);
+      const selfTest = url.searchParams.get("self_test") === "1";
+      const s = await runChecks(env, { self_test: selfTest });
       return new Response(JSON.stringify(s, null, 2), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     return new Response(PAGE, { headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-store" } });

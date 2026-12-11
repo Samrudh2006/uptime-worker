@@ -4,15 +4,16 @@
 // Alerts go out through ALERT_URL (a Google Apps Script web app that emails him).
 
 const TARGETS = [
-  { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000 },
-  { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000 },
+  { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000, every: 60 },
+  { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000, every: 60 },
   { name: "farm-intellect-web", group: "Farm Intellect", url: "https://farminggamma.vercel.app/", contains: ["Farm Intellect"], timeout: 20000 },
   { name: "curecoders-web", group: "CureCoders", url: "https://curecoders-ai.vercel.app/", contains: ["CureCoders"], timeout: 20000 },
   { name: "ayuswar-web", group: "AyuSwar AI", url: "https://ayuswar-ai.vercel.app/", contains: ["AyuSwar"], timeout: 20000 },
   { name: "annavaram-web", group: "Annavaram", url: "https://samrudh2006.github.io/Annavaram-website/", contains: ["Annavaram"], timeout: 20000 },
   { name: "brahma-web", group: "Brahma", url: "https://brahma-web.antideploy.com/", contains: ["BRAHMA"], timeout: 20000 },
-  { name: "brahma-api-health", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/health", contains: ["\"status\":\"ok\""], timeout: 25000 },
-  { name: "brahma-api-secret-leak-guard", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/whatsapp/status", contains: ["verifyTokenConfigured"], absent: ["\"verifyToken\":"], timeout: 25000 },
+  { name: "brahma-api-health", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/health", contains: ["\"status\":\"ok\""], timeout: 25000, every: 60 },
+  { name: "brahma-api-secret-leak-guard", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/whatsapp/status", contains: ["verifyTokenConfigured"], absent: ["\"verifyToken\":"], timeout: 25000, every: 60 },
+  { name: "farm-intellect-api", group: "Farm Intellect", url: "https://farm-intellect.onrender.com/health", contains: ["\"status\":\"OK\""], timeout: 60000, every: 60 },
 ];
 
 const SELF_TEST_TARGET = {
@@ -75,52 +76,85 @@ function istStamp(d) {
   return new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: false }) + " IST";
 }
 
+const DEFAULT_EVERY_MINUTES = 5;
+
 async function runChecks(env, overrides) {
-  const targets = ((overrides && overrides.targets) || TARGETS).slice();
-  if (overrides && overrides.self_test) targets.push(SELF_TEST_TARGET);
-  const results = await Promise.all(targets.map(checkOne));
+  const opts = overrides || {};
+  const targets = (opts.targets || TARGETS).slice();
+  if (opts.self_test) targets.push(SELF_TEST_TARGET);
 
   let prev = null;
   try { prev = await env.STATUS.get("status", "json"); } catch (e) { prev = null; }
   const prevMap = {};
   for (const p of (prev && prev.targets) || []) prevMap[p.name] = p;
 
-  for (const r of results) {
-    const p = prevMap[r.name] || {};
-    r.consecutive = r.ok ? 0 : (p.consecutive || 0) + 1;
-    r.wasOk = p.ok === undefined ? true : p.ok;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const due = [];
+  const carried = [];
+  for (const t of targets) {
+    const every = (t.every || DEFAULT_EVERY_MINUTES) * 60000;
+    const p = prevMap[t.name];
+    const last = p && p.checked_at ? Date.parse(p.checked_at) : 0;
+    if (opts.force || !p || (nowMs - last) >= every) due.push(t);
+    else carried.push(Object.assign({}, p, { every_minutes: t.every || DEFAULT_EVERY_MINUTES, due: false }));
   }
 
+  const fresh = await Promise.all(due.map(checkOne));
+  const results = [];
+  for (const r of fresh) {
+    const t = targets.find((x) => x.name === r.name) || {};
+    const p = prevMap[r.name] || {};
+    r.every_minutes = t.every || DEFAULT_EVERY_MINUTES;
+    r.due = true;
+    r.checked_at = nowIso;
+    r.consecutive = r.ok ? 0 : (p.consecutive || 0) + 1;
+    r.wasOk = p.ok === undefined ? true : p.ok;
+    results.push(r);
+  }
+  for (const c of carried) results.push(c);
+  results.sort((a, b) => targets.findIndex((x) => x.name === a.name) - targets.findIndex((x) => x.name === b.name));
+
   const down = results.filter((r) => !r.ok);
-  const now = new Date().toISOString();
   const status = {
-    generated_at: now,
-    generated_at_ist: istStamp(now),
+    generated_at: nowIso,
+    generated_at_ist: istStamp(nowIso),
     overall: down.length === 0 ? "operational" : down.length === results.length ? "down" : "degraded",
+    schedule: {
+      cron_minutes: 5,
+      note: "Render targets run hourly so their free instances can sleep; everything else runs every 5 minutes.",
+      targets: results.map((r) => ({
+        name: r.name,
+        every_minutes: r.every_minutes,
+        checked_at: r.checked_at,
+        next_due_at: new Date(Date.parse(r.checked_at) + r.every_minutes * 60000).toISOString(),
+        checked_this_run: r.due === true,
+      })),
+    },
     targets: results,
   };
 
   const alerts = [];
-  for (const r of results) {
+  for (const r of fresh) {
     if (!r.ok && (r.consecutive === 1 || r.consecutive % RE_ALERT_EVERY === 0)) {
       alerts.push(await notify(env,
         "[uptime] " + r.name + " is down (" + (r.status === null ? "no response" : r.status) + ")",
         r.name + " failed its check.\n\nURL: " + r.url + "\nStatus: " + (r.status === null ? "no response" : r.status) +
-        "\nWhat went wrong: " + (r.detail || "unknown") + "\nChecked: " + istStamp(now) +
+        "\nWhat went wrong: " + (r.detail || "unknown") + "\nChecked: " + istStamp(nowIso) +
         "\nConsecutive failing checks: " + r.consecutive +
         "\nStatus page: " + (env.PUBLIC_URL || "https://uptime.samrudhdwivedula12.workers.dev/")));
     } else if (r.ok && r.wasOk === false) {
       alerts.push(await notify(env,
         "[uptime] " + r.name + " is back up",
         r.name + " is responding again.\n\nURL: " + r.url + "\nStatus: " + r.status + " in " + r.latency_ms + " ms" +
-        "\nChecked: " + istStamp(now)));
+        "\nChecked: " + istStamp(nowIso)));
     }
   }
   status.alerts = alerts;
 
   let history = { runs: [] };
   try { history = (await env.STATUS.get("history", "json")) || history; } catch (e) {}
-  const runs = (history.runs || []).concat([{ t: now, overall: status.overall, down: down.map((r) => r.name) }]).slice(-HISTORY_KEEP);
+  const runs = (history.runs || []).concat([{ t: nowIso, overall: status.overall, down: down.map((r) => r.name), checked: fresh.length }]).slice(-HISTORY_KEEP);
 
   try {
     await env.STATUS.put("status", JSON.stringify(status));
@@ -220,7 +254,7 @@ export default {
     }
     if (url.pathname === "/run") {
       const selfTest = url.searchParams.get("self_test") === "1";
-      const s = await runChecks(env, { self_test: selfTest });
+      const s = await runChecks(env, { self_test: selfTest, force: true });
       return new Response(JSON.stringify(s, null, 2), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     return new Response(PAGE, { headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-store" } });

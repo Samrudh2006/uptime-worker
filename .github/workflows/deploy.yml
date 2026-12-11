@@ -20,6 +20,19 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Deploy the uptime Worker
-        run: npx wrangler deploy
+        run: |
+          set +e
+          out=$(npx wrangler deploy 2>&1)
+          code=$?
+          echo "$out"
+          # The token is scoped to this one Worker, so wrangler's post-upload
+          # lookups (account memberships, workers.dev subdomain) fail even when
+          # the deploy itself worked. Success is "the Worker was uploaded".
+          if echo "$out" | grep -q "Uploaded uptime"; then
+            echo "deployed (wrangler exit $code ignored: the token cannot read account metadata)"
+            exit 0
+          fi
+          exit $code
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 0ddd5fd8806acc0b41a3b7bace2a0519

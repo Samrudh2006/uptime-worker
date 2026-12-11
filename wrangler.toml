@@ -10,5 +10,10 @@ id = "20180edc0b384b1d8ec16f6c145c7610"
 [triggers]
 crons = ["*/5 * * * *"]
 
+[vars]
+ALERT_TO = "samrudhdwivedula12@gmail.com"
+ALERT_URL = "https://script.google.com/macros/s/AKfycbyLjg6PY3ZVDnraEU7d9H2xsVig7GKIkajDavwDf9RVDVMD9OwQd8-QpyN15OIs68Pn/exec"
+PUBLIC_URL = "https://uptime.samrudhdwivedula12.workers.dev/"
+
 [observability]
 enabled = true

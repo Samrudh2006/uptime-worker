@@ -36,3 +36,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 0ddd5fd8806acc0b41a3b7bace2a0519
+
+      - name: Check the cron trigger
+        # The cron is managed in the Cloudflare dashboard (Trigger events -> Add -> Save).
+        # This Worker-scoped token cannot write schedules, so this step only reports.
+        run: |
+          curl -sS "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/uptime/schedules" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" | head -c 400 || true
+          echo
+          echo "Cron triggers are managed in the dashboard for this Worker."
+          exit 0
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 0ddd5fd8806acc0b41a3b7bace2a0519

@@ -7,7 +7,7 @@ const TARGETS = [
   { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000 },
   { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000 },
   { name: "farm-intellect-web", group: "Farm Intellect", url: "https://farminggamma.vercel.app/", contains: ["Farm Intellect"], timeout: 20000 },
-  { name: "curecoders-web", group: "CureCoders", url: "https://cure-coders.vercel.app/", contains: ["CureCoders"], timeout: 20000 },
+  { name: "curecoders-web", group: "CureCoders", url: "https://curecoders-ai.vercel.app/", contains: ["CureCoders"], timeout: 20000 },
   { name: "ayuswar-web", group: "AyuSwar AI", url: "https://ayuswar-ai.vercel.app/", contains: ["AyuSwar"], timeout: 20000 },
   { name: "annavaram-web", group: "Annavaram", url: "https://samrudh2006.github.io/Annavaram-website/", contains: ["Annavaram"], timeout: 20000 },
   { name: "brahma-web", group: "Brahma", url: "https://brahma-web.antideploy.com/", contains: ["BRAHMA"], timeout: 20000 },

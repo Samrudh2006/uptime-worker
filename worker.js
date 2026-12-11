@@ -4,16 +4,16 @@
 // Alerts go out through ALERT_URL (a Google Apps Script web app that emails him).
 
 const TARGETS = [
-  { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000, every: 60 },
-  { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000, every: 60 },
+  { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000, every: 120 },
+  { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000, every: 120 },
   { name: "farm-intellect-web", group: "Farm Intellect", url: "https://farminggamma.vercel.app/", contains: ["Farm Intellect"], timeout: 20000 },
   { name: "curecoders-web", group: "CureCoders", url: "https://curecoders-ai.vercel.app/", contains: ["CureCoders"], timeout: 20000 },
   { name: "ayuswar-web", group: "AyuSwar AI", url: "https://ayuswar-ai.vercel.app/", contains: ["AyuSwar"], timeout: 20000 },
   { name: "annavaram-web", group: "Annavaram", url: "https://samrudh2006.github.io/Annavaram-website/", contains: ["Annavaram"], timeout: 20000 },
   { name: "brahma-web", group: "Brahma", url: "https://brahma-web.antideploy.com/", contains: ["BRAHMA"], timeout: 20000 },
-  { name: "brahma-api-health", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/health", contains: ["\"status\":\"ok\""], timeout: 25000, every: 60 },
-  { name: "brahma-api-secret-leak-guard", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/whatsapp/status", contains: ["verifyTokenConfigured"], absent: ["\"verifyToken\":"], timeout: 25000, every: 60 },
-  { name: "farm-intellect-api", group: "Farm Intellect", url: "https://farm-intellect.onrender.com/health", contains: ["\"status\":\"OK\""], timeout: 60000, every: 60 },
+  { name: "brahma-api-health", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/health", contains: ["\"status\":\"ok\""], timeout: 25000, every: 120 },
+  { name: "brahma-api-secret-leak-guard", group: "Brahma", url: "https://brahma-ai-hmcd.onrender.com/api/whatsapp/status", contains: ["verifyTokenConfigured"], absent: ["\"verifyToken\":"], timeout: 25000, every: 120 },
+  { name: "farm-intellect-api", group: "Farm Intellect", url: "https://farm-intellect.onrender.com/health", contains: ["\"status\":\"OK\""], timeout: 60000, every: 120 },
 ];
 
 const SELF_TEST_TARGET = {
@@ -25,7 +25,7 @@ const SELF_TEST_TARGET = {
 };
 
 const ATTEMPTS = 2;
-const RE_ALERT_EVERY = 12; // re-alert after ~1 hour of continuous failure at 5-minute checks
+const RE_ALERT_HOURS = 6; // re-alert a target still down after this long, whatever its interval
 const HISTORY_KEEP = 96;
 
 async function checkOne(t) {
@@ -122,7 +122,7 @@ async function runChecks(env, overrides) {
     overall: down.length === 0 ? "operational" : down.length === results.length ? "down" : "degraded",
     schedule: {
       cron_minutes: 5,
-      note: "Render targets run hourly so their free instances can sleep; everything else runs every 5 minutes.",
+      note: "Render targets run every 2 hours so their free instances can sleep; everything else runs every 5 minutes.",
       targets: results.map((r) => ({
         name: r.name,
         every_minutes: r.every_minutes,
@@ -136,7 +136,11 @@ async function runChecks(env, overrides) {
 
   const alerts = [];
   for (const r of fresh) {
-    if (!r.ok && (r.consecutive === 1 || r.consecutive % RE_ALERT_EVERY === 0)) {
+    const p = prevMap[r.name] || {};
+    const lastAlertMs = p.last_alert_at ? Date.parse(p.last_alert_at) : nowMs;
+    const reAlert = r.consecutive > 1 && (nowMs - lastAlertMs) >= RE_ALERT_HOURS * 3600000;
+    if (!r.ok && (r.consecutive === 1 || reAlert)) {
+      r.last_alert_at = nowIso;
       alerts.push(await notify(env,
         "[uptime] " + r.name + " is down (" + (r.status === null ? "no response" : r.status) + ")",
         r.name + " failed its check.\n\nURL: " + r.url + "\nStatus: " + (r.status === null ? "no response" : r.status) +
@@ -198,7 +202,7 @@ h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
 footer{margin-top:32px;color:var(--muted);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
 a{color:inherit}
 </style></head><body><main>
-<header><div><h1>Project status</h1><div class="sub">Cloudflare Worker, checked every 5 minutes. A failure emails Samrudh.</div></div>
+<header><div><h1>Project status</h1><div class="sub">Cloudflare Worker, always on. Static sites every 5 minutes, free Render services every 2 hours. A failure emails Samrudh.</div></div>
 <div class="sub" id="updated">loading&hellip;</div></header>
 <div class="banner" id="banner"><span class="dot"></span><div><strong id="overall">Checking&hellip;</strong><div class="sub" id="counts"></div></div></div>
 <div class="grid" id="grid"><div class="card sub">Loading the latest check&hellip;</div></div>

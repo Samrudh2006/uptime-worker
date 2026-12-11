@@ -1,0 +1,14 @@
+name = "uptime"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Status + history are stored here so the page survives between cron runs.
+[[kv_namespaces]]
+binding = "STATUS"
+id = "20180edc0b384b1d8ec16f6c145c7610"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true

@@ -25,6 +25,7 @@ const SELF_TEST_TARGET = {
 };
 
 const ATTEMPTS = 2;
+const DUE_GRACE_MS = 30000; // cron fires on a fixed phase; without slack a 5-minute target slips to every other run
 const RE_ALERT_HOURS = 6; // re-alert a target still down after this long, whatever its interval
 const HISTORY_KEEP = 96;
 
@@ -96,7 +97,7 @@ async function runChecks(env, overrides) {
     const every = (t.every || DEFAULT_EVERY_MINUTES) * 60000;
     const p = prevMap[t.name];
     const last = p && p.checked_at ? Date.parse(p.checked_at) : 0;
-    if (opts.force || !p || (nowMs - last) >= every) due.push(t);
+    if (opts.force || !p || (nowMs - last) >= every - DUE_GRACE_MS) due.push(t);
     else carried.push(Object.assign({}, p, { every_minutes: t.every || DEFAULT_EVERY_MINUTES, due: false }));
   }
 

@@ -4,8 +4,8 @@
 // Alerts go out through ALERT_URL (a Google Apps Script web app that emails him).
 
 const TARGETS = [
-  { name: "omnirevive-web", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000, every: 120 },
-  { name: "omnirevive-health", group: "OmniRevive", url: "https://razorrevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000, every: 120 },
+  { name: "omnirevive-web", group: "OmniRevive", url: "https://omnirevive-os.onrender.com/", contains: ["OmniRevive-OS"], timeout: 25000, every: 10 },
+  { name: "omnirevive-health", group: "OmniRevive", url: "https://omnirevive-os.onrender.com/health", contains: ["\"status\":\"healthy\""], timeout: 25000, every: 10 },
   { name: "farm-intellect-web", group: "Farm Intellect", url: "https://farminggamma.vercel.app/", contains: ["Farm Intellect"], timeout: 20000 },
   { name: "curecoders-web", group: "CureCoders", url: "https://curecoders-ai.vercel.app/", contains: ["CureCoders"], timeout: 20000 },
   { name: "ayuswar-web", group: "AyuSwar AI", url: "https://ayuswar-ai.vercel.app/", contains: ["AyuSwar"], timeout: 20000 },
@@ -123,7 +123,7 @@ async function runChecks(env, overrides) {
     overall: down.length === 0 ? "operational" : down.length === results.length ? "down" : "degraded",
     schedule: {
       cron_minutes: 5,
-      note: "Render targets run every 2 hours so their free instances can sleep; everything else runs every 5 minutes.",
+      note: "OmniRevive runs every 10 minutes so its free Render instance never reaches the 15-minute spin-down; other Render targets run every 2 hours so theirs can sleep; everything else runs every 5 minutes.",
       targets: results.map((r) => ({
         name: r.name,
         every_minutes: r.every_minutes,
@@ -203,7 +203,7 @@ h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
 footer{margin-top:32px;color:var(--muted);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
 a{color:inherit}
 </style></head><body><main>
-<header><div><h1>Project status</h1><div class="sub">Cloudflare Worker, always on. Static sites every 5 minutes, free Render services every 2 hours. A failure emails Samrudh.</div></div>
+<header><div><h1>Project status</h1><div class="sub">Cloudflare Worker, always on. OmniRevive every 10 minutes so it never sleeps; static sites every 5 minutes; other free Render services every 2 hours. A failure emails Samrudh.</div></div>
 <div class="sub" id="updated">loading&hellip;</div></header>
 <div class="banner" id="banner"><span class="dot"></span><div><strong id="overall">Checking&hellip;</strong><div class="sub" id="counts"></div></div></div>
 <div class="grid" id="grid"><div class="card sub">Loading the latest check&hellip;</div></div>
